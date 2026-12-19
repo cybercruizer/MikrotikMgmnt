@@ -51,7 +51,25 @@ func (a *App) View() string {
 		body = lipgloss.JoinHorizontal(lipgloss.Top, sidebar, content)
 	}
 
+	// Strictly clamp body to EXACTLY bodyHeight lines so the topbar (row 0)
+	// and status bar (last row) are ALWAYS visible and never scrolled off-screen.
+	body = fitExactHeight(body, bodyHeight)
+
 	return lipgloss.JoinVertical(lipgloss.Left, tabBar, body, statusBar)
+}
+
+func fitExactHeight(s string, height int) string {
+	if height <= 0 {
+		return ""
+	}
+	lines := strings.Split(s, "\n")
+	if len(lines) > height {
+		lines = lines[:height]
+	}
+	for len(lines) < height {
+		lines = append(lines, "")
+	}
+	return strings.Join(lines, "\n")
 }
 
 func (a *App) renderTabBar(y int) string {
@@ -707,6 +725,7 @@ func (a *App) renderModalScreen(startY, height int) string {
 	return lipgloss.NewStyle().
 		Width(a.Width).
 		Height(height).
+		MaxHeight(height).
 		Align(lipgloss.Center, lipgloss.Center).
 		Render(modal)
 }
@@ -830,6 +849,7 @@ func (a *App) renderManagerScreen(startY, height int) string {
 	return lipgloss.NewStyle().
 		Width(a.Width).
 		Height(height).
+		MaxHeight(height).
 		Align(lipgloss.Center, lipgloss.Center).
 		Render(modal)
 }
@@ -911,6 +931,7 @@ func (a *App) renderManagerEditor(startY, height int) string {
 	return lipgloss.NewStyle().
 		Width(a.Width).
 		Height(height).
+		MaxHeight(height).
 		Align(lipgloss.Center, lipgloss.Center).
 		Render(modal)
 }
@@ -1007,6 +1028,7 @@ func (a *App) renderEditModal(startY, height int) string {
 	return lipgloss.NewStyle().
 		Width(a.Width).
 		Height(height).
+		MaxHeight(height).
 		Align(lipgloss.Center, lipgloss.Center).
 		Render(modal)
 }

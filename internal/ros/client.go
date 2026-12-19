@@ -117,12 +117,56 @@ func buildSSHConfig(cfg ConnectConfig) (*ssh.ClientConfig, error) {
 		}
 	}
 
+	// Include modern algorithms first (SetDefaults), then legacy algorithms
+	// so older MikroTik RouterOS v6/v7 routers offering only ssh-rsa / ssh-dss connect.
+	var sshBase ssh.Config
+	sshBase.SetDefaults()
+	sshBase.KeyExchanges = appendUnique(sshBase.KeyExchanges,
+		"diffie-hellman-group-exchange-sha256",
+		"diffie-hellman-group14-sha1",
+		"diffie-hellman-group-exchange-sha1",
+		"diffie-hellman-group1-sha1",
+	)
+	sshBase.Ciphers = appendUnique(sshBase.Ciphers,
+		"aes128-cbc",
+		"aes192-cbc",
+		"aes256-cbc",
+		"3des-cbc",
+	)
+
+	hostKeyAlgos := []string{
+		ssh.KeyAlgoED25519,
+		ssh.KeyAlgoECDSA256,
+		ssh.KeyAlgoECDSA384,
+		ssh.KeyAlgoECDSA521,
+		ssh.KeyAlgoRSASHA512,
+		ssh.KeyAlgoRSASHA256,
+		ssh.KeyAlgoRSA,
+		ssh.KeyAlgoDSA,
+	}
+
 	return &ssh.ClientConfig{
-		User:            user,
-		Auth:            authMethods,
-		HostKeyCallback: hostKeyCallback,
-		Timeout:         10 * time.Second,
+		Config:            sshBase,
+		User:              user,
+		Auth:              authMethods,
+		HostKeyAlgorithms: hostKeyAlgos,
+		HostKeyCallback:   hostKeyCallback,
+		Timeout:           10 * time.Second,
 	}, nil
+}
+
+func appendUnique(base []string, extras ...string) []string {
+	seen := make(map[string]bool, len(base))
+	for _, s := range base {
+		seen[s] = true
+	}
+	for _, e := range extras {
+		if !seen[e] {
+			base = append(base, e)
+			seen[e] = true
+		}
+	}
+	return base
 }
 
 // RealSSHClient manages a live SSH connection to a MikroTik router.
